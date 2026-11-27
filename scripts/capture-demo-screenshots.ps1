@@ -11,9 +11,12 @@ $CtrlPort = 8767
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 # 1. Start isolated English demo mock server
+Write-Host "[1/5] Starting isolated English demo server..."
 $logOut = Join-Path $env:TEMP "b2p-demo-stdout.log"
 $logErr = Join-Path $env:TEMP "b2p-demo-stderr.log"
-Remove-Item -Force -ErrorAction SilentlyContinue $logOut, $logErr
+$emuOut = Join-Path $env:TEMP "b2p-emu-stdout.log"
+$emuErr = Join-Path $env:TEMP "b2p-emu-stderr.log"
+Remove-Item -Force -ErrorAction SilentlyContinue $logOut, $logErr, $emuOut, $emuErr
 $demoProc = Start-Process -FilePath "node" `
     -ArgumentList "--experimental-strip-types `"$RepoDir\scripts\demo-mock-server.mjs`"" `
     -RedirectStandardOutput $logOut -RedirectStandardError $logErr `
@@ -32,19 +35,23 @@ try {
         Start-Sleep -Milliseconds 300
     }
     if (-not $pairingCode) { throw "Demo server failed to start. Check $logErr" }
-    Write-Host "Demo server ready (port=$DemoPort, code=$pairingCode)"
+    Write-Host "      Demo server ready (port=$DemoPort, code=$pairingCode)"
 
-    # 2. Ensure Android emulator is running
-    $devList = & $Adb devices 2>$null
-    $emuProc = $null
+    # 2. Ensure Android emulator is running (redirect emulator logs so console never stalls)
+    Write-Host "[2/5] Checking Android emulator..."
+    $devList = (& $Adb devices 2>$null) -join "`n"
     if (-not ($devList -match "emulator-\d+\s+device")) {
-        Write-Host "Starting Bridge2Phone_Pixel emulator..."
-        $emuProc = Start-Process -FilePath $Emulator -ArgumentList "-avd Bridge2Phone_Pixel -gpu auto" -PassThru
+        Write-Host "      Booting Bridge2Phone_Pixel emulator (logs redirected)..."
+        Start-Process -FilePath $Emulator -ArgumentList "-avd Bridge2Phone_Pixel -gpu auto" `
+            -RedirectStandardOutput $emuOut -RedirectStandardError $emuErr -WindowStyle Hidden | Out-Null
         & $Adb wait-for-device
-        while ((& $Adb shell getprop sys.boot_completed 2>$null).Trim() -ne "1") {
-            Start-Sleep -Seconds 2
-        }
     }
+    for ($w = 0; $w -lt 60; $w++) {
+        $boot = ("" + (& $Adb shell getprop sys.boot_completed 2>$null)).Trim()
+        if ($boot -eq "1") { break }
+        Start-Sleep -Seconds 2
+    }
+    Write-Host "      Emulator online and booted."
 
     & $Adb reverse tcp:$DemoPort tcp:$DemoPort | Out-Null
     & $Adb shell am force-stop com.bridge2phone.app | Out-Null
@@ -72,36 +79,31 @@ try {
     function Save-Screen([string]$name) {
         & $Adb shell screencap -p "/sdcard/$name" | Out-Null
         & $Adb pull "/sdcard/$name" (Join-Path $OutDir $name) | Out-Null
-        Write-Host "Captured $name"
+        Write-Host "      Captured $name"
     }
 
-    # 3. Pair emulator with Demo Server (127.0.0.1:8766)
+    # 3. Pair emulator using "粘贴链接" flow (top of ConnectScreen, zero scrolling needed)
+    Write-Host "[3/5] Pairing app with English demo server..."
     $xml = Dump-UiXml
-    if (Tap-Node $xml 'text="10\.0\.2\.2:8765"|text="模拟器直连') {
-        Start-Sleep -Milliseconds 400
-    }
-    # Fill host = 127.0.0.1, port = 8766, code = $pairingCode via Connect screen fields
-    if ($xml -match 'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"') {
-        $matchesAll = [regex]::Matches($xml, 'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"')
-        if ($matchesAll.Count -ge 3) {
-            foreach ($idx in @(0,1,2)) {
-                $m = $matchesAll[$idx]
-                $cx = [math]::Round(([int]$m.Groups[1].Value + [int]$m.Groups[3].Value) / 2)
-                $cy = [math]::Round(([int]$m.Groups[2].Value + [int]$m.Groups[4].Value) / 2)
-                & $Adb shell input tap $cx $cy
-                Start-Sleep -Milliseconds 150
-                & $Adb shell input keyevent KEYCODE_MOVE_END
-                1..24 | ForEach-Object { & $Adb shell input keyevent KEYCODE_DEL }
-                $val = switch ($idx) { 0 { "127.0.0.1" } 1 { "$DemoPort" } 2 { $pairingCode } }
-                & $Adb shell input text $val
-            }
+    if (Tap-Node $xml 'text="粘贴链接"') {
+        Start-Sleep -Milliseconds 500
+        $xml = Dump-UiXml
+        if ($xml -match 'class="android\.widget\.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"') {
+            $cx = [math]::Round(([int]$Matches[1] + [int]$Matches[3]) / 2)
+            $cy = [math]::Round(([int]$Matches[2] + [int]$Matches[4]) / 2)
+            & $Adb shell input tap $cx $cy
+            Start-Sleep -Milliseconds 200
+            $pairUriEscaped = "bridge2phone://pair?v=1\&host=127.0.0.1\&port=$DemoPort\&code=$pairingCode"
+            & $Adb shell input text $pairUriEscaped
+            Start-Sleep -Milliseconds 300
             $xml2 = Dump-UiXml
-            [void](Tap-Node $xml2 'text="连接|配对|立即连接"')
+            [void](Tap-Node $xml2 'text="连接"')
             Start-Sleep -Seconds 3
         }
     }
 
     # 4. Capture all 8 real English demo screenshots
+    Write-Host "[4/5] Capturing 8 real English demo screenshots..."
     Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$CtrlPort/trigger" -ContentType "application/json" -Body '{"type":"permission"}' | Out-Null
     Start-Sleep -Seconds 2
     Save-Screen "approval-permission.png"
@@ -120,23 +122,28 @@ try {
     & $Adb shell input keyevent 4; Start-Sleep -Milliseconds 700
     $xml = Dump-UiXml; [void](Tap-Node $xml 'text="批准执行"'); Start-Sleep -Seconds 1
 
-    # Model dropdown
-    $xml = Dump-UiXml; [void](Tap-Node $xml 'text="Gemini 4 Neon"'); Start-Sleep -Seconds 1
+    # Open model bar & dropdown
+    $xml = Dump-UiXml
+    if (Tap-Node $xml 'content-desc="模型设置"') {
+        Start-Sleep -Milliseconds 500
+        $xml = Dump-UiXml
+    }
+    [void](Tap-Node $xml 'text="Gemini 4 Neon"'); Start-Sleep -Seconds 1
     Save-Screen "chat-models.png"
     & $Adb shell input keyevent 4; Start-Sleep -Milliseconds 600
 
     # Device manager
-    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="设备管理"|content-desc="Device"'); Start-Sleep -Seconds 1
+    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="设备管理"'); Start-Sleep -Seconds 1
     Save-Screen "devices-manager.png"
     & $Adb shell input keyevent 4; Start-Sleep -Milliseconds 600
 
     # Drawer & Workspace picker
-    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="菜单"|content-desc="Menu"'); Start-Sleep -Seconds 1
+    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="菜单"'); Start-Sleep -Seconds 1
     Save-Screen "drawer-quota.png"
-    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="选择工作区"|content-desc="工作区"'); Start-Sleep -Seconds 1
+    $xml = Dump-UiXml; [void](Tap-Node $xml 'content-desc="选择工作区"'); Start-Sleep -Seconds 1
     Save-Screen "workspace-explorer.png"
 
-    Write-Host "ALL 8 REAL ENGLISH DEMO SCREENSHOTS CAPTURED TO $OutDir"
+    Write-Host "[5/5] ALL 8 REAL ENGLISH DEMO SCREENSHOTS CAPTURED TO $OutDir"
 } finally {
     if ($demoProc -and -not $demoProc.HasExited) { Stop-Process -Id $demoProc.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item -Force -ErrorAction SilentlyContinue $logOut, $logErr
