@@ -1,0 +1,77 @@
+name: Release Bridge2Phone
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Android Release APK
+        working-directory: android-app
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Package release assets
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir -p release-assets
+          cp "android-app/app/build/outputs/apk/release/app-release.apk" "release-assets/Bridge2Phone-${TAG}.apk"
+          zip -r "release-assets/Bridge2Phone-pc-plugin-${TAG}.zip" pc-plugin protocol README.md docs -x "*/node_modules/*" "*/.git/*"
+          (cd release-assets && sha256sum "Bridge2Phone-${TAG}.apk" "Bridge2Phone-pc-plugin-${TAG}.zip" > SHA256SUMS.txt)
+          ls -lh release-assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES_FILE="docs/RELEASE_${TAG}.md"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release delete "${TAG}" --yes
+          fi
+          if [ -f "${NOTES_FILE}" ]; then
+            gh release create "${TAG}" release-assets/* \
+              --title "Bridge2Phone ${TAG}" \
+              --notes-file "${NOTES_FILE}" \
+              --target "${GITHUB_SHA}"
+          else
+            gh release create "${TAG}" release-assets/* \
+              --title "Bridge2Phone ${TAG}" \
+              --generate-notes \
+              --target "${GITHUB_SHA}"
+          fi
