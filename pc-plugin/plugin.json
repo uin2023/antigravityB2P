@@ -1,0 +1,12 @@
+{
+  "name": "bridge2phone",
+  "displayName": "Bridge2Phone",
+  "version": "0.1.0",
+  "description": "Remote Android companion bridge for Antigravity with LAN IP & QR pairing, live transcript sync, workspace explorer, and model/permission controls.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Start Bridge2Phone server and show the QR pairing panel",
+    "Check Bridge2Phone connection status and paired Android devices",
+    "Help me connect the Android emulator to Bridge2Phone via 10.0.2.2"
+  ]
+}

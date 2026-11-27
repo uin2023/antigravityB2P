@@ -1,0 +1,17 @@
+{
+  "name": "@bridge2phone/protocol",
+  "version": "0.1.0",
+  "description": "Shared REST, WebSocket, and domain protocol definitions for Bridge2Phone",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./rest": "./src/rest.ts",
+    "./ws": "./src/ws.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types -e \"import('./src/index.ts').then(() => console.log('ok'))\""
+  }
+}

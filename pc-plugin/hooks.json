@@ -1,0 +1,16 @@
+{
+  "bridge2phone-mobile-approval": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|code_action|write_file|edit_file|ask_question|generic",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/pre-tool-approval.mjs",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

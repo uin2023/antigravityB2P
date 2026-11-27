@@ -1,0 +1,30 @@
+# Node / TypeScript
+node_modules/
+*.log
+npm-debug.log*
+.env
+.env.*
+
+# Android / Gradle
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+.idea/
+*.iml
+captures/
+
+# Build output & OS
+dist/
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Bridge2Phone runtime state
+bridge-state.json
+bridge-store.json
+bridge-server-path.json
