@@ -2,11 +2,9 @@ package com.bridge2phone.app.feature.connect
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.res.painterResource
-import com.bridge2phone.app.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +30,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,14 +38,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bridge2phone.app.BridgeUiState
+import com.bridge2phone.app.R
 import com.bridge2phone.app.core.design.AnthropicCard
-import com.bridge2phone.app.core.design.AnthropicShapes
 import com.bridge2phone.app.core.design.BouncyPillButton
-import com.bridge2phone.app.core.design.LocalAnthropicColors
+import com.bridge2phone.app.core.design.ClayIcon
+import com.bridge2phone.app.core.design.EditorialShapes
+import com.bridge2phone.app.core.design.EditorialTextStyles
+import com.bridge2phone.app.core.design.LocalEditorialClay
 import com.bridge2phone.app.core.design.ThemeMode
 import com.bridge2phone.app.core.design.ThemeSegmentedControl
 import com.bridge2phone.app.core.haptics.LocalHapticEngine
@@ -66,7 +71,7 @@ fun ConnectScreen(
     onSelectSavedHost: (String) -> Unit = {},
     onCancelAddHost: (() -> Unit)? = null,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
 
     var hostInput by remember(state.host) { mutableStateOf(state.host) }
@@ -75,7 +80,7 @@ fun ConnectScreen(
     var showPasteUri by remember { mutableStateOf(false) }
     var uriInput by remember { mutableStateOf("") }
 
-    androidx.compose.runtime.LaunchedEffect(state.connectionError) {
+    LaunchedEffect(state.connectionError) {
         if (!state.connectionError.isNullOrBlank()) {
             haptics.warning()
         }
@@ -90,19 +95,19 @@ fun ConnectScreen(
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = colors.accent,
-        unfocusedBorderColor = colors.border,
-        focusedTextColor = colors.textPrimary,
-        unfocusedTextColor = colors.textPrimary,
-        focusedLabelColor = colors.accent,
-        unfocusedLabelColor = colors.textSecondary,
-        cursorColor = colors.accent,
+        focusedBorderColor = p.clay,
+        unfocusedBorderColor = p.border,
+        focusedTextColor = p.text,
+        unfocusedTextColor = p.text,
+        focusedLabelColor = p.clay,
+        unfocusedLabelColor = p.muted,
+        cursorColor = p.clay,
     )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(p.bg)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
@@ -117,32 +122,81 @@ fun ConnectScreen(
                     haptics.tick()
                     onCancelAddHost()
                 }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = colors.textPrimary)
+                    ClayIcon(
+                        id = R.drawable.ic_arrow_left,
+                        contentDescription = "返回",
+                        tint = p.text,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(AnthropicShapes.Dropdown)
-                    .background(colors.accent),
+                    .size(44.dp)
+                    .clip(EditorialShapes.Card)
+                    .background(p.surface)
+                    .border(1.dp, p.border, EditorialShapes.Card),
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "Bridge2Phone",
-                    modifier = Modifier.size(56.dp),
-                )
+                Canvas(modifier = Modifier.size(24.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    // Back-left desk folio
+                    drawRoundRect(
+                        color = p.card,
+                        topLeft = Offset(w * 0.08f, h * 0.14f),
+                        size = Size(w * 0.56f, h * 0.44f),
+                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        color = p.text,
+                        topLeft = Offset(w * 0.08f, h * 0.14f),
+                        size = Size(w * 0.56f, h * 0.44f),
+                        cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                        style = stroke,
+                    )
+                    // Front-right mobile card
+                    drawRoundRect(
+                        color = p.surface,
+                        topLeft = Offset(w * 0.44f, h * 0.30f),
+                        size = Size(w * 0.48f, h * 0.58f),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        color = p.text,
+                        topLeft = Offset(w * 0.44f, h * 0.30f),
+                        size = Size(w * 0.48f, h * 0.58f),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                        style = stroke,
+                    )
+                    // Terracotta relay curve + spark node
+                    val relay = Path().apply {
+                        moveTo(w * 0.36f, h * 0.46f)
+                        cubicTo(w * 0.50f, h * 0.46f, w * 0.50f, h * 0.57f, w * 0.65f, h * 0.57f)
+                    }
+                    drawPath(
+                        path = relay,
+                        color = p.clay,
+                        style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawCircle(
+                        color = p.clay,
+                        radius = 2.dp.toPx(),
+                        center = Offset(w * 0.68f, h * 0.57f),
+                    )
+                }
             }
             Column {
                 Text(
                     text = if (onCancelAddHost != null) "添加电脑" else "Bridge2Phone",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = colors.textPrimary,
+                    style = EditorialTextStyles.HeroSerif,
+                    color = p.text,
                 )
                 Text(
                     text = "连接 PC 端 Antigravity",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
+                    style = EditorialTextStyles.SecondaryBody,
+                    color = p.muted,
                 )
             }
         }
@@ -150,33 +204,52 @@ fun ConnectScreen(
         if (state.savedHosts.isNotEmpty() && onCancelAddHost == null) {
             AnthropicCard {
                 Text(
-                    text = "已保存的电脑",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
+                    text = "SAVED HOSTS · 已保存的电脑",
+                    style = EditorialTextStyles.SectionEyebrow,
+                    color = p.muted,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.savedHosts.forEach { profile ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Column {
+                    state.savedHosts.forEachIndexed { idx, profile ->
+                        if (idx > 0) {
+                            HorizontalDivider(thickness = 1.dp, color = p.divider)
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(AnthropicShapes.Dropdown)
-                                .background(colors.surfaceSubtle)
-                                .border(1.dp, colors.border, AnthropicShapes.Dropdown)
+                                .clip(EditorialShapes.ToolRow)
                                 .clickable {
                                     haptics.confirm()
                                     onSelectSavedHost(profile.id)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 4.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.Computer, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(10.dp))
+                            ClayIcon(
+                                id = R.drawable.ic_monitor,
+                                contentDescription = null,
+                                tint = p.clay,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(profile.serverName, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                Text("${profile.host}:${profile.port}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(
+                                    text = profile.serverName,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = p.text,
+                                )
+                                Text(
+                                    text = "${profile.host}:${profile.port}",
+                                    style = EditorialTextStyles.MonoMeta,
+                                    color = p.muted,
+                                )
                             }
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                            ClayIcon(
+                                id = R.drawable.ic_chevron_right,
+                                contentDescription = null,
+                                tint = p.faint,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
                 }
@@ -187,15 +260,15 @@ fun ConnectScreen(
 
         AnthropicCard {
             Text(
-                text = "扫码配对",
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
+                text = "PAIRING · 扫码配对",
+                style = EditorialTextStyles.SectionEyebrow,
+                color = p.muted,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "扫描 PC 控制面板二维码",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary,
+                style = EditorialTextStyles.SecondaryBody,
+                color = p.textSoft,
             )
             Spacer(modifier = Modifier.height(12.dp))
             BouncyPillButton(
@@ -209,6 +282,7 @@ fun ConnectScreen(
                     }
                     qrLauncher.launch(options)
                 },
+                isPrimary = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -221,13 +295,13 @@ fun ConnectScreen(
                     hostInput = "10.0.2.2"
                     portInput = "8765"
                 }) {
-                    Text("模拟器直连", color = colors.accent)
+                    Text("模拟器直连", color = p.clay)
                 }
                 TextButton(onClick = {
                     haptics.softExpand()
                     showPasteUri = !showPasteUri
                 }) {
-                    Text(if (showPasteUri) "收起" else "粘贴链接", color = colors.textSecondary)
+                    Text(if (showPasteUri) "收起" else "粘贴链接", color = p.muted)
                 }
             }
 
@@ -237,7 +311,8 @@ fun ConnectScreen(
                         value = uriInput,
                         onValueChange = { uriInput = it },
                         label = { Text("bridge2phone://pair?...") },
-                        shape = AnthropicShapes.Dropdown,
+                        textStyle = EditorialTextStyles.ToolSummary.copy(color = p.text),
+                        shape = EditorialShapes.ToolRow,
                         colors = fieldColors,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -254,9 +329,9 @@ fun ConnectScreen(
 
         AnthropicCard {
             Text(
-                text = "IP 配对",
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
+                text = "MANUAL · IP 配对",
+                style = EditorialTextStyles.SectionEyebrow,
+                color = p.muted,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -267,8 +342,9 @@ fun ConnectScreen(
                     value = hostInput,
                     onValueChange = { hostInput = it },
                     label = { Text("IP 地址") },
-                    placeholder = { Text("192.168.1.x") },
-                    shape = AnthropicShapes.Dropdown,
+                    placeholder = { Text("192.168.1.x", style = EditorialTextStyles.ToolSummary) },
+                    textStyle = EditorialTextStyles.ToolSummary.copy(color = p.text),
+                    shape = EditorialShapes.ToolRow,
                     colors = fieldColors,
                     singleLine = true,
                     modifier = Modifier.weight(2f),
@@ -277,7 +353,8 @@ fun ConnectScreen(
                     value = portInput,
                     onValueChange = { portInput = it.filter(Char::isDigit) },
                     label = { Text("端口") },
-                    shape = AnthropicShapes.Dropdown,
+                    textStyle = EditorialTextStyles.ToolSummary.copy(color = p.text),
+                    shape = EditorialShapes.ToolRow,
                     colors = fieldColors,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -288,8 +365,9 @@ fun ConnectScreen(
             OutlinedTextField(
                 value = codeInput,
                 onValueChange = { codeInput = it.filter(Char::isDigit).take(6) },
-                label = { Text("配对码") },
-                shape = AnthropicShapes.Dropdown,
+                label = { Text("6 位配对码") },
+                textStyle = EditorialTextStyles.ToolSummary.copy(color = p.text),
+                shape = EditorialShapes.ToolRow,
                 colors = fieldColors,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -301,15 +379,15 @@ fun ConnectScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(AnthropicShapes.Dropdown)
-                        .background(colors.danger.copy(alpha = 0.12f))
-                        .border(1.dp, colors.danger.copy(alpha = 0.4f), AnthropicShapes.Dropdown)
+                        .clip(EditorialShapes.ToolRow)
+                        .background(p.permBg)
+                        .border(1.dp, p.permBorder, EditorialShapes.ToolRow)
                         .padding(12.dp),
                 ) {
                     Text(
                         text = state.connectionError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.danger,
+                        style = EditorialTextStyles.SecondaryBody,
+                        color = p.red,
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -322,20 +400,21 @@ fun ConnectScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(
-                        color = colors.accent,
-                        modifier = Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp,
+                        color = p.clay,
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("连接中…", color = colors.textSecondary)
+                    Text("连接中…", style = EditorialTextStyles.SecondaryBody, color = p.muted)
                 }
             } else {
                 BouncyPillButton(
-                    text = "连接",
+                    text = "手动连接",
                     onClick = {
                         val port = portInput.toIntOrNull() ?: 8765
                         onPair(hostInput, port, codeInput)
                     },
+                    isPrimary = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

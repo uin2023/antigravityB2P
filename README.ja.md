@@ -122,7 +122,7 @@ powershell -ExecutionPolicy Bypass -File d:\bridge2phone\pc-plugin\enable-autost
 - **6 種類の承認・インタラクティブフロー対応**：`run_command`、`write_file`、`edit_file`、`delete_file`、`ask_question`、`plan_review`。
 - **マルチデバイス対応**：Android 側で複数 PC ホストを保存・切り替え、PC 側で複数台のスマホ同時接続およびリモート切断に対応。
 - **ローカル履歴フォールバック＆自動リンク**：Antigravity 起動前でもローカルの `brain/` 履歴を読み込み、Antigravity 起動後に認証情報を自動リンクします。
-- **Anthropic 風デュアルテーマ**：ライト (`#FAF9F5`) / ダーク (`#191918`)、テラコッタアクセント、統一された `16dp` 角丸 UI と触覚フィードバック。
+- **Editorial Clay デュアルテーマ**：ライト（`#FAF9F5`）/ ダーク（`#141413`）、テラコッタアクセント（`#B5552F` / `#D97757`）、3書体タイポグラフィ（`Serif` / `Sans` / `Mono`）、`1.5dp` ストロークアイコン、デボックス化されたリスト表示。
 
 ---
 

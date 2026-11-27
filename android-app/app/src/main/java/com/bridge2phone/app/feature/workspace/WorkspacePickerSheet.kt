@@ -11,29 +11,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -49,9 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bridge2phone.app.BridgeUiState
-import com.bridge2phone.app.core.design.AnthropicShapes
+import com.bridge2phone.app.R
 import com.bridge2phone.app.core.design.BouncyPillButton
-import com.bridge2phone.app.core.design.LocalAnthropicColors
+import com.bridge2phone.app.core.design.ClayIcon
+import com.bridge2phone.app.core.design.EditorialShapes
+import com.bridge2phone.app.core.design.EditorialTextStyles
+import com.bridge2phone.app.core.design.LocalEditorialClay
 import com.bridge2phone.app.core.haptics.LocalHapticEngine
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +58,7 @@ fun WorkspacePickerSheet(
     onCreateFolder: (parentPath: String, name: String) -> Unit,
     onConfirmWorkspace: (rootPath: String, name: String?, initialPrompt: String?) -> Unit,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -73,11 +68,21 @@ fun WorkspacePickerSheet(
     var wsNameInput by remember { mutableStateOf("") }
     var wsPromptInput by remember { mutableStateOf("") }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = p.clay,
+        unfocusedBorderColor = p.border,
+        focusedTextColor = p.text,
+        unfocusedTextColor = p.text,
+        focusedLabelColor = p.clay,
+        unfocusedLabelColor = p.muted,
+        cursorColor = p.clay,
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.background,
-        shape = AnthropicShapes.Sheet,
+        containerColor = p.bg,
+        shape = EditorialShapes.DockCard,
     ) {
         Column(
             modifier = Modifier
@@ -93,8 +98,8 @@ fun WorkspacePickerSheet(
             ) {
                 Text(
                     text = "选择工作区",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.textPrimary,
+                    style = EditorialTextStyles.SubHeroSerif,
+                    color = p.text,
                 )
                 Row {
                     IconButton(onClick = {
@@ -103,10 +108,11 @@ fun WorkspacePickerSheet(
                             onBrowsePath(path, !state.fsIncludeHidden)
                         }
                     }) {
-                        Icon(
-                            imageVector = if (state.fsIncludeHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                        ClayIcon(
+                            id = if (state.fsIncludeHidden) R.drawable.ic_eye else R.drawable.ic_eye_off,
                             contentDescription = "隐藏文件",
-                            tint = colors.textSecondary,
+                            tint = p.muted,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                     IconButton(onClick = {
@@ -114,10 +120,11 @@ fun WorkspacePickerSheet(
                         newFolderName = ""
                         showMkdirDialog = true
                     }) {
-                        Icon(
-                            imageVector = Icons.Rounded.CreateNewFolder,
+                        ClayIcon(
+                            id = R.drawable.ic_folder_plus,
                             contentDescription = "新建文件夹",
-                            tint = colors.accent,
+                            tint = p.clay,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
@@ -140,19 +147,25 @@ fun WorkspacePickerSheet(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(AnthropicShapes.Badge)
-                                .background(if (active) colors.accentSoft else colors.surfaceSubtle)
-                                .border(1.dp, if (active) colors.accent else colors.border, AnthropicShapes.Badge)
+                                .clip(EditorialShapes.Pill)
+                                .background(if (active) p.surface2 else p.surface)
+                                .border(
+                                    1.dp,
+                                    if (active) p.borderStrong else p.border,
+                                    EditorialShapes.Pill,
+                                )
                                 .clickable {
                                     haptics.tick()
                                     onBrowsePath(root.path, state.fsIncludeHidden)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
                                 text = shortLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) colors.accent else colors.textPrimary,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (active) p.text else p.muted,
                             )
                         }
                     }
@@ -164,9 +177,9 @@ fun WorkspacePickerSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(AnthropicShapes.Dropdown)
-                        .background(colors.surfaceSubtle)
-                        .border(1.dp, colors.border, AnthropicShapes.Dropdown)
+                        .clip(EditorialShapes.ToolRow)
+                        .background(p.surface)
+                        .border(1.dp, p.border, EditorialShapes.ToolRow)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -178,11 +191,11 @@ fun WorkspacePickerSheet(
                             },
                             modifier = Modifier.size(30.dp),
                         ) {
-                            Icon(
-                                Icons.Rounded.ArrowUpward,
+                            ClayIcon(
+                                id = R.drawable.ic_arrow_up,
                                 contentDescription = "上级目录",
-                                tint = colors.accent,
-                                modifier = Modifier.size(18.dp),
+                                tint = p.clay,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
@@ -194,21 +207,21 @@ fun WorkspacePickerSheet(
                     ) {
                         listing.breadcrumbs.forEachIndexed { idx, crumb ->
                             if (idx > 0) {
-                                Icon(
-                                    Icons.Rounded.ChevronRight,
+                                ClayIcon(
+                                    id = R.drawable.ic_chevron_right,
                                     contentDescription = null,
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(16.dp),
+                                    tint = p.faint,
+                                    modifier = Modifier.size(14.dp),
                                 )
                             }
                             Text(
                                 text = crumb.label,
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = EditorialTextStyles.MonoMeta.copy(
                                     fontWeight = if (idx == listing.breadcrumbs.lastIndex) FontWeight.SemiBold else FontWeight.Normal,
                                 ),
-                                color = if (idx == listing.breadcrumbs.lastIndex) colors.textPrimary else colors.textSecondary,
+                                color = if (idx == listing.breadcrumbs.lastIndex) p.text else p.muted,
                                 modifier = Modifier
-                                    .clip(AnthropicShapes.Dropdown)
+                                    .clip(EditorialShapes.Code)
                                     .clickable {
                                         haptics.tick()
                                         onBrowsePath(crumb.path, state.fsIncludeHidden)
@@ -223,56 +236,58 @@ fun WorkspacePickerSheet(
             if (!state.fsError.isNullOrBlank()) {
                 Text(
                     text = state.fsError,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.danger,
+                    style = EditorialTextStyles.SecondaryBody,
+                    color = p.red,
                 )
             }
 
-            // Directory entries
+            // De-boxed Directory entries
             Box(modifier = Modifier.weight(1f)) {
                 if (state.isLoadingFs) {
                     CircularProgressIndicator(
-                        color = colors.accent,
+                        color = p.clay,
                         modifier = Modifier.align(Alignment.Center),
+                        strokeWidth = 2.dp,
                     )
                 } else {
                     val entries = state.fsListing?.entries.orEmpty().distinctBy { it.path }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(entries, key = { it.path }) { entry ->
+                    LazyColumn {
+                        itemsIndexed(entries, key = { _, e -> e.path }) { idx, entry ->
+                            if (idx > 0) {
+                                HorizontalDivider(thickness = 1.dp, color = p.divider)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(AnthropicShapes.Dropdown)
-                                    .background(colors.card)
-                                    .border(1.dp, colors.border, AnthropicShapes.Dropdown)
+                                    .clip(EditorialShapes.ToolRow)
                                     .clickable(enabled = entry.isDirectory) {
                                         haptics.tick()
                                         onBrowsePath(entry.path, state.fsIncludeHidden)
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = 8.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = if (entry.isDirectory) Icons.Rounded.Folder else Icons.Rounded.Description,
+                                ClayIcon(
+                                    id = if (entry.isDirectory) R.drawable.ic_folder else R.drawable.ic_file_text,
                                     contentDescription = null,
-                                    tint = if (entry.isDirectory) colors.accent else colors.textSecondary,
-                                    modifier = Modifier.size(20.dp),
+                                    tint = if (entry.isDirectory) p.clay else p.muted,
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = entry.name,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (entry.isDirectory) colors.textPrimary else colors.textSecondary,
+                                    color = if (entry.isDirectory) p.text else p.muted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (entry.isDirectory) {
-                                    Icon(
-                                        Icons.Rounded.ChevronRight,
+                                    ClayIcon(
+                                        id = R.drawable.ic_chevron_right,
                                         contentDescription = null,
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = p.faint,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -291,6 +306,7 @@ fun WorkspacePickerSheet(
                         showConfirmWorkspaceDialog = true
                     }
                 },
+                isPrimary = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp),
@@ -302,16 +318,17 @@ fun WorkspacePickerSheet(
         val currentPath = state.fsListing?.currentPath
         AlertDialog(
             onDismissRequest = { showMkdirDialog = false },
-            containerColor = colors.card,
-            shape = AnthropicShapes.Sheet,
-            title = { Text("新建文件夹", color = colors.textPrimary) },
+            containerColor = p.card,
+            shape = EditorialShapes.DockCard,
+            title = { Text("新建文件夹", style = EditorialTextStyles.SubHeroSerif, color = p.text) },
             text = {
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
                     label = { Text("文件夹名称") },
                     singleLine = true,
-                    shape = AnthropicShapes.Dropdown,
+                    shape = EditorialShapes.ToolRow,
+                    colors = fieldColors,
                 )
             },
             confirmButton = {
@@ -322,12 +339,12 @@ fun WorkspacePickerSheet(
                         showMkdirDialog = false
                     }
                 }) {
-                    Text("创建", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    Text("创建", color = p.clay, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showMkdirDialog = false }) {
-                    Text("取消", color = colors.textSecondary)
+                    Text("取消", color = p.muted)
                 }
             },
         )
@@ -337,28 +354,30 @@ fun WorkspacePickerSheet(
         val currentPath = state.fsListing?.currentPath ?: ""
         AlertDialog(
             onDismissRequest = { showConfirmWorkspaceDialog = false },
-            containerColor = colors.card,
-            shape = AnthropicShapes.Sheet,
-            title = { Text("创建工作区", color = colors.textPrimary) },
+            containerColor = p.card,
+            shape = EditorialShapes.DockCard,
+            title = { Text("创建工作区", style = EditorialTextStyles.SubHeroSerif, color = p.text) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = currentPath,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary,
+                        style = EditorialTextStyles.MonoMeta,
+                        color = p.muted,
                     )
                     OutlinedTextField(
                         value = wsNameInput,
                         onValueChange = { wsNameInput = it },
                         label = { Text("名称") },
                         singleLine = true,
-                        shape = AnthropicShapes.Dropdown,
+                        shape = EditorialShapes.ToolRow,
+                        colors = fieldColors,
                     )
                     OutlinedTextField(
                         value = wsPromptInput,
                         onValueChange = { wsPromptInput = it },
                         label = { Text("初始指令（可选）") },
-                        shape = AnthropicShapes.Dropdown,
+                        shape = EditorialShapes.ToolRow,
+                        colors = fieldColors,
                         maxLines = 3,
                     )
                 }
@@ -369,12 +388,12 @@ fun WorkspacePickerSheet(
                     showConfirmWorkspaceDialog = false
                     onConfirmWorkspace(currentPath, wsNameInput, wsPromptInput)
                 }) {
-                    Text("创建", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    Text("创建", color = p.clay, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmWorkspaceDialog = false }) {
-                    Text("取消", color = colors.textSecondary)
+                    Text("取消", color = p.muted)
                 }
             },
         )

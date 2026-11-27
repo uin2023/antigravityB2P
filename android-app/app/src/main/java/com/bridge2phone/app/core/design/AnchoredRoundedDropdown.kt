@@ -18,10 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,9 +42,11 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.bridge2phone.app.R
 import com.bridge2phone.app.core.haptics.LocalHapticEngine
 
 data class DropdownOption<T>(
@@ -57,10 +55,6 @@ data class DropdownOption<T>(
     val subtitle: String? = null,
 )
 
-/**
- * Anthropic-styled anchored dropdown whose popup menu strictly matches the trigger pill width
- * and shares the unified 16.dp rounded geometry with spring expand/collapse motion and haptics.
- */
 @Composable
 fun <T> AnchoredRoundedDropdown(
     label: String,
@@ -70,13 +64,12 @@ fun <T> AnchoredRoundedDropdown(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
     val density = LocalDensity.current
 
     var expanded by remember { mutableStateOf(false) }
     var triggerWidthPx by remember { mutableIntStateOf(0) }
-    var triggerHeightPx by remember { mutableIntStateOf(0) }
 
     val selectedOption = options.firstOrNull { it.value == selectedValue }
     val interactionSource = remember { MutableInteractionSource() }
@@ -84,17 +77,17 @@ fun <T> AnchoredRoundedDropdown(
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.985f else 1f,
-        animationSpec = MotionTokens.pressScaleSpring(),
+        animationSpec = EditorialMotion.press(),
         label = "dropdownPressScale",
     )
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = MotionTokens.snappySpring(),
+        animationSpec = EditorialMotion.settle(),
         label = "chevronRotation",
     )
     val menuProgress by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = MotionTokens.snappySpring(),
+        animationSpec = EditorialMotion.settle(),
         label = "menuProgress",
     )
 
@@ -104,18 +97,17 @@ fun <T> AnchoredRoundedDropdown(
                 .fillMaxWidth()
                 .onGloballyPositioned { coords ->
                     triggerWidthPx = coords.size.width
-                    triggerHeightPx = coords.size.height
                 }
                 .graphicsLayer {
                     scaleX = pressScale
                     scaleY = pressScale
                 }
-                .clip(AnthropicShapes.Dropdown)
-                .background(if (expanded) colors.surfaceSubtle else colors.card)
+                .clip(EditorialShapes.Card)
+                .background(if (expanded) p.surface else p.card)
                 .border(
                     width = 1.dp,
-                    color = if (expanded) colors.accent else colors.border,
-                    shape = AnthropicShapes.Dropdown,
+                    color = if (expanded) p.borderStrong else p.border,
+                    shape = EditorialShapes.Card,
                 )
                 .clickable(
                     enabled = enabled,
@@ -136,7 +128,7 @@ fun <T> AnchoredRoundedDropdown(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
+                    color = p.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -146,18 +138,18 @@ fun <T> AnchoredRoundedDropdown(
                         ?: options.firstOrNull()?.label
                         ?: "未选择",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = colors.textPrimary,
+                    color = if (enabled) p.text else p.faint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Rounded.KeyboardArrowDown,
+            ClayIcon(
+                id = R.drawable.ic_chevron_down,
                 contentDescription = null,
-                tint = if (expanded) colors.accent else colors.textSecondary,
+                tint = if (expanded) p.text else p.muted,
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(16.dp)
                     .rotate(chevronRotation),
             )
         }
@@ -210,22 +202,22 @@ fun <T> AnchoredRoundedDropdown(
                         .width(triggerWidthDp)
                         .graphicsLayer {
                             alpha = menuProgress.coerceIn(0f, 1f)
-                            val scale = 0.94f + 0.06f * menuProgress
+                            val scale = 0.96f + 0.04f * menuProgress
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin(0.5f, if (opensUpward) 1f else 0f)
                         }
-                        .border(1.dp, colors.border, AnthropicShapes.Dropdown),
-                    shape = AnthropicShapes.Dropdown,
-                    color = colors.card,
-                    shadowElevation = 8.dp,
+                        .border(1.dp, p.borderStrong, EditorialShapes.Card),
+                    shape = EditorialShapes.Card,
+                    color = p.card,
+                    shadowElevation = 0.dp,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 280.dp)
                             .verticalScroll(rememberScrollState())
-                            .padding(6.dp),
+                            .padding(5.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         options.forEach { option ->
@@ -233,8 +225,8 @@ fun <T> AnchoredRoundedDropdown(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShapeCompat)
-                                    .background(if (isSelected) colors.accentSoft else colors.card)
+                                    .clip(EditorialShapes.Code)
+                                    .background(if (isSelected) p.surface else p.card)
                                     .clickable {
                                         haptics.tick()
                                         onSelect(option.value)
@@ -249,15 +241,15 @@ fun <T> AnchoredRoundedDropdown(
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                         ),
-                                        color = if (isSelected) colors.accent else colors.textPrimary,
+                                        color = p.text,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     if (!option.subtitle.isNullOrBlank()) {
                                         Text(
                                             text = option.subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textSecondary,
+                                            style = EditorialTextStyles.MonoMeta.copy(fontSize = 11.sp),
+                                            color = p.muted,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -265,11 +257,11 @@ fun <T> AnchoredRoundedDropdown(
                                 }
                                 if (isSelected) {
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                    ClayIcon(
+                                        id = R.drawable.ic_check,
                                         contentDescription = null,
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = p.clay,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -280,5 +272,3 @@ fun <T> AnchoredRoundedDropdown(
         }
     }
 }
-
-private val RoundedCornerShapeCompat = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)

@@ -19,25 +19,36 @@ const OFFLINE_HTML = `<!DOCTYPE html>
   <title>Bridge2Phone</title>
   <style>
     body {
-      margin: 0; padding: 32px 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
-      background: #191918; color: #ECEBE4; display: flex; justify-content: center;
+      margin: 0; padding: 32px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #141413; color: #F0EEE6; display: flex; justify-content: center;
     }
     .card {
-      max-width: 460px; width: 100%; background: #2C2B27; border: 1px solid #383630;
-      border-radius: 20px; padding: 24px;
+      max-width: 460px; width: 100%; background: #1B1A18;
+      box-shadow: 0 0 0 1px #2C2B28, 0 1px 2px rgba(0, 0, 0, 0.24);
+      border-radius: 12px; padding: 20px;
     }
-    h2 { margin: 0 0 8px; font-size: 18px; color: #E08666; }
-    p { margin: 0 0 16px; color: #9E9B90; font-size: 14px; line-height: 1.6; }
+    h2 {
+      margin: 0 0 8px; font-family: Georgia, "Noto Serif SC", serif;
+      font-weight: 400; font-size: 20px; color: #F0EEE6; letter-spacing: -0.01em;
+    }
+    p { margin: 0 0 16px; color: #A8A59B; font-size: 13.5px; line-height: 1.55; }
+    code {
+      font-family: ui-monospace, Consolas, monospace; font-size: 12.5px;
+      background: #111110; color: #F0B79C; padding: 2px 6px; border-radius: 6px;
+    }
     button {
-      background: #E08666; color: #191918; border: none; border-radius: 12px;
-      padding: 9px 16px; font-weight: 600; cursor: pointer; font-size: 13px;
+      background: #D97757; color: #141413; border: none; border-radius: 8px;
+      padding: 8px 16px; font-weight: 500; cursor: pointer; font-size: 13px;
+      transition: background 150ms cubic-bezier(0.2, 0, 0, 1);
     }
+    button:hover { background: #E28566; }
   </style>
 </head>
 <body>
   <div class="card">
     <h2>Bridge2Phone 正在后台启动…</h2>
-    <p>正在拉起本地桥接服务（127.0.0.1:${TARGET_PORT}），几秒后会自动显示二维码与双端审批卡片。</p>
+    <p>正在拉起本地桥接服务（<code>127.0.0.1:${TARGET_PORT}</code>），几秒后会自动显示二维码与双端审批卡片。</p>
     <button onclick="location.reload()">立即重试</button>
   </div>
   <script>setTimeout(() => location.reload(), 2000);</script>
@@ -152,7 +163,12 @@ const server = http.createServer((req, res) => {
       headers,
     },
     (proxyRes) => {
-      res.writeHead(proxyRes.statusCode || 200, proxyRes.headers);
+      const respHeaders = { ...proxyRes.headers };
+      const ct = String(respHeaders["content-type"] || "");
+      if (ct.includes("text/html")) {
+        respHeaders["cache-control"] = "no-store";
+      }
+      res.writeHead(proxyRes.statusCode || 200, respHeaders);
       proxyRes.pipe(res, { end: true });
     },
   );

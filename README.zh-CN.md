@@ -128,7 +128,7 @@ powershell -ExecutionPolicy Bypass -File d:\bridge2phone\pc-plugin\enable-autost
   - `plan_review`（实施计划 `Proceed`）→ **查看全文 / 退回修改 / 批准执行**。
 - **多设备自由切换**：手机端可保存多台 PC 主机并随时切换；PC 端支持多部手机同时在线、实时广播同步状态，并支持任意一端远程断开设备。
 - **离线历史兜底与自动认领**：即使 Windows 开机自启先于 Antigravity 启动，服务也会自动读取本地 `brain/` 历史对话记录；待 Antigravity 启动后自动回环注入凭证，无需重启。
-- **Anthropic 暖色圆润双主题**：完整支持深色 (`#191918`) 与浅色 (`#FAF9F5`) 主题切换、陶土橙主色 (`#D97757` / `#E08666`)、统一 `16dp` 圆角与分级触感反馈。
+- **Editorial Clay 暖调双主题**：暖羊皮纸浅色 (`#FAF9F5`) 与暖石炭深色 (`#141413`) 界面、陶土红主色 (`#B5552F` / `#D97757`)、三族字体排版（`Serif` / `Sans` / `Mono`）、`1.5dp` 线性图标、去盒子化列表与双页折桥标志。
 
 ---
 

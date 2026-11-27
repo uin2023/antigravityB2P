@@ -30,11 +30,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bridge2phone.app.core.design.AnchoredRoundedDropdown
-import com.bridge2phone.app.core.design.AnthropicShapes
 import com.bridge2phone.app.core.design.BouncyPillButton
 import com.bridge2phone.app.core.design.Bridge2PhoneTheme
 import com.bridge2phone.app.core.design.DropdownOption
-import com.bridge2phone.app.core.design.LocalAnthropicColors
+import com.bridge2phone.app.core.design.EditorialShapes
+import com.bridge2phone.app.core.design.EditorialTextStyles
+import com.bridge2phone.app.core.design.LocalEditorialClay
 import com.bridge2phone.app.core.design.ThemeSegmentedControl
 import com.bridge2phone.app.core.haptics.HapticIntensity
 import com.bridge2phone.app.core.haptics.LocalHapticEngine
@@ -211,14 +212,20 @@ private fun SettingsDialog(
     onHapticIntensityChange: (HapticIntensity) -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.card,
-        shape = AnthropicShapes.Sheet,
-        title = { Text("设置", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary) },
+        containerColor = p.card,
+        shape = EditorialShapes.DockCard,
+        title = {
+            Text(
+                text = "设置",
+                style = EditorialTextStyles.SubHeroSerif,
+                color = p.text,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ThemeSegmentedControl(selected = state.themeMode, onSelect = onThemeChange)
@@ -228,14 +235,20 @@ private fun SettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("触感反馈", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                    Text("触感反馈", color = p.text, style = MaterialTheme.typography.bodyMedium)
                     Switch(
                         checked = state.hapticsEnabled,
                         onCheckedChange = {
                             onHapticsToggle(it)
                             if (it) haptics.confirm()
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accent),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = p.onClay,
+                            checkedTrackColor = p.clay,
+                            uncheckedThumbColor = p.muted,
+                            uncheckedTrackColor = p.surface2,
+                            uncheckedBorderColor = p.borderStrong,
+                        ),
                     )
                 }
 
@@ -257,7 +270,7 @@ private fun SettingsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("完成", color = colors.accent)
+                Text("完成", color = p.clay)
             }
         },
     )

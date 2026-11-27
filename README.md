@@ -128,7 +128,7 @@ This single command will:
   - `plan_review` (`Proceed`) → **View Full Plan, Request Changes, Approve & Execute**.
 - **Multi-Device Support**: Save and switch between multiple PC hosts on Android; pair multiple phones simultaneously on PC and revoke devices remotely.
 - **Offline History Fallback & Auto-Link**: Reads local `brain/` transcripts immediately even if Windows autostart launches before Antigravity, then automatically links live LS credentials once Antigravity starts.
-- **Anthropic Warm Dual Theme**: Light (`#FAF9F5`) and Dark (`#191918`) themes, terracotta accent (`#D97757` / `#E08666`), unified `16dp` rounded dropdowns, spring motion, and textured haptics.
+- **Editorial Clay Dual Theme**: Warm parchment Light (`#FAF9F5`) and warm charcoal Dark (`#141413`) surfaces, terracotta accents (`#B5552F` / `#D97757`), tri-family typography (`Serif` / `Sans` / `Mono`), `1.5dp` linear stroke icons, de-boxed lists, and Folio Relay branding.
 
 ---
 

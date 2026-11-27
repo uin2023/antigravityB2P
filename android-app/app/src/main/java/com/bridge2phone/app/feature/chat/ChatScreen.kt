@@ -2,6 +2,7 @@ package com.bridge2phone.app.feature.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,27 +23,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -60,20 +49,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bridge2phone.app.BridgeUiState
+import com.bridge2phone.app.R
 import com.bridge2phone.app.core.design.AnchoredRoundedDropdown
-import com.bridge2phone.app.core.design.AnthropicShapes
 import com.bridge2phone.app.core.design.BouncyPillButton
-import com.bridge2phone.app.core.design.ContextUsageRing
+import com.bridge2phone.app.core.design.ClayIcon
+import com.bridge2phone.app.core.design.ContextUsageMiniRing
 import com.bridge2phone.app.core.design.DropdownOption
-import com.bridge2phone.app.core.design.LocalAnthropicColors
-import com.bridge2phone.app.core.design.MotionTokens
+import com.bridge2phone.app.core.design.EditorialMotion
+import com.bridge2phone.app.core.design.EditorialShapes
+import com.bridge2phone.app.core.design.EditorialTextStyles
+import com.bridge2phone.app.core.design.LocalEditorialClay
 import com.bridge2phone.app.core.haptics.LocalHapticEngine
 import com.bridge2phone.app.core.network.ApprovalAnswerDto
 import com.bridge2phone.app.core.network.ConversationModelConfig
@@ -98,7 +98,7 @@ fun ChatScreen(
     onNewConversation: () -> Unit,
     onClearBanner: () -> Unit,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
 
     val activeConv = state.conversations.firstOrNull { it.id == state.activeConversationId }
@@ -120,42 +120,60 @@ fun ChatScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(p.bg)
             .safeDrawingPadding()
             .imePadding(),
     ) {
-        // Top Header
+        // Consolidated Top Header (Model + Effort + Context % in single Mono subtitle)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = {
                 haptics.tick()
                 onOpenDrawer()
             }) {
-                Icon(Icons.Rounded.Menu, contentDescription = "打开对话列表", tint = colors.textPrimary)
+                ClayIcon(
+                    id = R.drawable.ic_menu,
+                    contentDescription = "打开对话列表",
+                    tint = p.text,
+                    modifier = Modifier.size(20.dp),
+                )
             }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = activeConv?.title ?: "Antigravity",
                     style = MaterialTheme.typography.titleMedium,
-                    color = colors.textPrimary,
+                    color = p.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (activeConv != null) {
                     val modelLabel = state.models.firstOrNull { it.id == activeModelCfg.modelId }?.displayName
                         ?: activeModelCfg.modelId
-                    Text(
-                        text = "$modelLabel · ${activeModelCfg.effort}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val ratio = (state.contextUsage.usedTokens.toFloat() /
+                        state.contextUsage.contextWindowTokens.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val remainingPct = ((1f - ratio) * 100).toInt()
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ContextUsageMiniRing(
+                            usedTokens = state.contextUsage.usedTokens,
+                            contextWindowTokens = state.contextUsage.contextWindowTokens,
+                        )
+                        Text(
+                            text = "$modelLabel · ${activeModelCfg.effort} · $remainingPct% ctx",
+                            style = EditorialTextStyles.MonoMeta,
+                            color = p.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
@@ -163,10 +181,11 @@ fun ChatScreen(
                 haptics.softExpand()
                 showModelBar = !showModelBar
             }) {
-                Icon(
-                    Icons.Rounded.Tune,
+                ClayIcon(
+                    id = R.drawable.ic_sliders,
                     contentDescription = "模型与强度",
-                    tint = if (showModelBar) colors.accent else colors.textSecondary,
+                    tint = if (showModelBar) p.clay else p.muted,
+                    modifier = Modifier.size(19.dp),
                 )
             }
 
@@ -174,25 +193,16 @@ fun ChatScreen(
                 haptics.softExpand()
                 showPermsSheet = true
             }) {
-                Icon(Icons.Rounded.Security, contentDescription = "本地权限", tint = colors.textSecondary)
-            }
-        }
-
-        // Context usage bar
-        if (activeConv != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ContextUsageRing(
-                    usedTokens = state.contextUsage.usedTokens,
-                    contextWindowTokens = state.contextUsage.contextWindowTokens,
+                ClayIcon(
+                    id = R.drawable.ic_shield,
+                    contentDescription = "本地权限",
+                    tint = p.muted,
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
+
+        HorizontalDivider(thickness = 1.dp, color = p.divider)
 
         // Expandable Model & Effort Dropdowns
         AnimatedVisibility(visible = showModelBar && activeConv != null) {
@@ -246,9 +256,10 @@ fun ChatScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(AnthropicShapes.Dropdown)
-                    .background(colors.accentSoft)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .clip(EditorialShapes.ToolRow)
+                    .background(p.clayBg)
+                    .border(1.dp, p.permBorder, EditorialShapes.ToolRow)
                     .clickable {
                         haptics.tick()
                         onClearBanner()
@@ -260,14 +271,14 @@ fun ChatScreen(
                 Text(
                     text = state.actionBanner,
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.accent,
+                    color = p.clayPill,
                     modifier = Modifier.weight(1f),
                 )
-                Icon(
-                    Icons.Rounded.Close,
+                ClayIcon(
+                    id = R.drawable.ic_x,
                     contentDescription = "关闭",
-                    tint = colors.accent,
-                    modifier = Modifier.size(15.dp),
+                    tint = p.clayPill,
+                    modifier = Modifier.size(14.dp),
                 )
             }
         }
@@ -283,25 +294,37 @@ fun ChatScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        EmptyBridgeIllustration(
+                            inkColor = p.text,
+                            mutedColor = p.muted,
+                            bgColor = p.bg,
+                            accentColor = p.clay,
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
                         Text(
                             text = "开始新对话",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = colors.textPrimary,
+                            style = EditorialTextStyles.SubHeroSerif,
+                            color = p.text,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "从侧边栏选择或新建对话",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
+                            style = EditorialTextStyles.SecondaryBody,
+                            color = p.muted,
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        BouncyPillButton(text = "新建对话", onClick = onNewConversation)
+                        Spacer(modifier = Modifier.height(18.dp))
+                        BouncyPillButton(
+                            text = "新建对话",
+                            onClick = onNewConversation,
+                            isPrimary = true,
+                        )
                     }
                 }
                 state.isLoadingMessages && state.messages.isEmpty() -> {
                     CircularProgressIndicator(
-                        color = colors.accent,
+                        color = p.clay,
                         modifier = Modifier.align(Alignment.Center),
+                        strokeWidth = 2.dp,
                     )
                 }
                 else -> {
@@ -309,8 +332,8 @@ fun ChatScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(uniqueMessages.size, key = { idx -> uniqueMessages[idx].id }) { idx ->
                             val msg = uniqueMessages[idx]
@@ -323,7 +346,7 @@ fun ChatScreen(
             }
         }
 
-        // Pending Approval / Ask Question / Plan Review Floating Card (above input capsule)
+        // Pending Approval / Ask Question / Plan Review Polymorphic Bottom Dock
         AnimatedVisibility(visible = activeConv != null && state.pendingApprovals.isNotEmpty()) {
             val approval = state.pendingApprovals.firstOrNull()
             if (approval != null) {
@@ -336,30 +359,26 @@ fun ChatScreen(
             }
         }
 
-        // Floating rounded input capsule
+        // Composer Capsule
         if (activeConv != null) {
             val isRunning = activeConv.runState == "RUN_STATE_RUNNING"
             val canSend = draftText.isNotBlank() && !state.isSending
             val sendScale by animateFloatAsState(
-                targetValue = if (canSend || isRunning) 1f else 0.9f,
-                animationSpec = MotionTokens.snappySpring(),
+                targetValue = if (canSend || isRunning) 1f else 0.94f,
+                animationSpec = EditorialMotion.settle(),
                 label = "sendScale",
             )
 
-            val inputTextStyle = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                color = colors.textPrimary,
-            )
+            val inputTextStyle = EditorialTextStyles.ComposerInput.copy(color = p.text)
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .clip(AnthropicShapes.Input)
-                    .background(colors.card)
-                    .border(1.dp, colors.border, AnthropicShapes.Input)
-                    .padding(start = 18.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+                    .clip(EditorialShapes.Composer)
+                    .background(p.card)
+                    .border(1.dp, p.border, EditorialShapes.Composer)
+                    .padding(start = 16.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -372,7 +391,7 @@ fun ChatScreen(
                     if (draftText.isEmpty()) {
                         Text(
                             text = if (isRunning) "生成中，可补充…" else "发送消息…",
-                            style = inputTextStyle.copy(color = colors.textSecondary),
+                            style = inputTextStyle.copy(color = p.faint),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -381,7 +400,7 @@ fun ChatScreen(
                         value = draftText,
                         onValueChange = { draftText = it },
                         textStyle = inputTextStyle,
-                        cursorBrush = SolidColor(colors.accent),
+                        cursorBrush = SolidColor(p.clay),
                         maxLines = 5,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -392,18 +411,19 @@ fun ChatScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(colors.danger)
+                            .background(p.surface2)
+                            .border(1.dp, p.borderStrong, CircleShape)
                             .clickable {
                                 haptics.warning()
                                 onCancelRun()
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Rounded.Stop,
+                        ClayIcon(
+                            id = R.drawable.ic_square_stop,
                             contentDescription = "停止生成",
-                            tint = colors.onAccent,
-                            modifier = Modifier.size(19.dp),
+                            tint = p.text,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 } else {
@@ -415,7 +435,7 @@ fun ChatScreen(
                                 scaleY = sendScale
                             }
                             .clip(CircleShape)
-                            .background(if (canSend) colors.accent else colors.surfaceSubtle)
+                            .background(if (canSend) p.clay else p.surface)
                             .clickable(enabled = canSend) {
                                 haptics.confirm()
                                 val toSend = draftText
@@ -426,16 +446,16 @@ fun ChatScreen(
                     ) {
                         if (state.isSending) {
                             CircularProgressIndicator(
-                                color = colors.onAccent,
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
+                                color = p.onClay,
+                                modifier = Modifier.size(17.dp),
+                                strokeWidth = 1.8.dp,
                             )
                         } else {
-                            Icon(
-                                Icons.Rounded.ArrowUpward,
+                            ClayIcon(
+                                id = R.drawable.ic_arrow_up,
                                 contentDescription = "发送",
-                                tint = if (canSend) colors.onAccent else colors.textSecondary,
-                                modifier = Modifier.size(19.dp),
+                                tint = if (canSend) p.onClay else p.faint,
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
@@ -447,8 +467,8 @@ fun ChatScreen(
     if (showPermsSheet && activeConv != null) {
         ModalBottomSheet(
             onDismissRequest = { showPermsSheet = false },
-            containerColor = colors.background,
-            shape = AnthropicShapes.Sheet,
+            containerColor = p.bg,
+            shape = EditorialShapes.DockCard,
         ) {
             Column(
                 modifier = Modifier
@@ -458,8 +478,8 @@ fun ChatScreen(
             ) {
                 Text(
                     text = "本地权限",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.textPrimary,
+                    style = EditorialTextStyles.SubHeroSerif,
+                    color = p.text,
                 )
 
                 AnchoredRoundedDropdown(
@@ -479,9 +499,9 @@ fun ChatScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(AnthropicShapes.Dropdown)
-                        .background(colors.card)
-                        .border(1.dp, colors.border, AnthropicShapes.Dropdown)
+                        .clip(EditorialShapes.Card)
+                        .background(p.card)
+                        .border(1.dp, p.border, EditorialShapes.Card)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -490,12 +510,12 @@ fun ChatScreen(
                         Text(
                             text = "终端沙箱",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = colors.textPrimary,
+                            color = p.text,
                         )
                         Text(
                             text = "命令在沙箱内运行",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary,
+                            color = p.muted,
                         )
                     }
                     Switch(
@@ -504,7 +524,13 @@ fun ChatScreen(
                             haptics.tick()
                             onUpdatePermissions(activeConv.id, activePerms.copy(sandboxEnabled = checked))
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = colors.onAccent, checkedTrackColor = colors.accent),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = p.onClay,
+                            checkedTrackColor = p.clay,
+                            uncheckedThumbColor = p.muted,
+                            uncheckedTrackColor = p.surface2,
+                            uncheckedBorderColor = p.borderStrong,
+                        ),
                     )
                 }
 
@@ -550,8 +576,8 @@ fun ChatScreen(
         ModalBottomSheet(
             onDismissRequest = { inspectingPlanApproval = null },
             sheetState = sheetState,
-            containerColor = colors.background,
-            shape = AnthropicShapes.Sheet,
+            containerColor = p.bg,
+            shape = EditorialShapes.DockCard,
         ) {
             Column(
                 modifier = Modifier
@@ -567,14 +593,19 @@ fun ChatScreen(
                 ) {
                     Text(
                         text = planToInspect.planTitle ?: "实施计划",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
+                        style = EditorialTextStyles.SubHeroSerif,
+                        color = p.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = { inspectingPlanApproval = null }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = colors.textSecondary)
+                        ClayIcon(
+                            id = R.drawable.ic_x,
+                            contentDescription = "关闭",
+                            tint = p.muted,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
                 Column(
@@ -594,6 +625,81 @@ fun ChatScreen(
 }
 
 @Composable
+private fun EmptyBridgeIllustration(
+    inkColor: Color,
+    mutedColor: Color,
+    bgColor: Color,
+    accentColor: Color,
+) {
+    Canvas(modifier = Modifier.size(72.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        // Back-left desk folio
+        drawRoundRect(
+            color = inkColor,
+            topLeft = Offset(w * 0.14f, h * 0.18f),
+            size = Size(w * 0.46f, h * 0.36f),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx()),
+            style = stroke,
+        )
+        drawLine(
+            color = mutedColor,
+            start = Offset(w * 0.23f, h * 0.30f),
+            end = Offset(w * 0.42f, h * 0.30f),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = mutedColor,
+            start = Offset(w * 0.23f, h * 0.38f),
+            end = Offset(w * 0.35f, h * 0.38f),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+
+        // Front-right mobile card masking back folio
+        drawRoundRect(
+            color = bgColor,
+            topLeft = Offset(w * 0.44f, h * 0.33f),
+            size = Size(w * 0.40f, h * 0.49f),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+        )
+        drawRoundRect(
+            color = inkColor,
+            topLeft = Offset(w * 0.44f, h * 0.33f),
+            size = Size(w * 0.40f, h * 0.49f),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+            style = stroke,
+        )
+        drawLine(
+            color = mutedColor,
+            start = Offset(w * 0.59f, h * 0.74f),
+            end = Offset(w * 0.69f, h * 0.74f),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+
+        // Terracotta relay thread + spark node
+        val relay = Path().apply {
+            moveTo(w * 0.37f, h * 0.47f)
+            cubicTo(w * 0.49f, h * 0.47f, w * 0.49f, h * 0.56f, w * 0.61f, h * 0.56f)
+        }
+        drawPath(
+            path = relay,
+            color = accentColor,
+            style = Stroke(width = 1.75.dp.toPx(), cap = StrokeCap.Round),
+        )
+        drawCircle(
+            color = accentColor,
+            radius = 3.dp.toPx(),
+            center = Offset(w * 0.64f, h * 0.56f),
+        )
+    }
+}
+
+@Composable
 private fun PendingApprovalCard(
     approval: PendingApprovalDto,
     busy: Boolean,
@@ -605,7 +711,7 @@ private fun PendingApprovalCard(
     ) -> Unit,
     onInspectPlan: (PendingApprovalDto) -> Unit,
 ) {
-    val colors = LocalAnthropicColors.current
+    val p = LocalEditorialClay.current
     val haptics = LocalHapticEngine.current
 
     when (approval.kind) {
@@ -620,9 +726,9 @@ private fun PendingApprovalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp)
-                    .clip(AnthropicShapes.Card)
-                    .background(colors.card)
-                    .border(1.dp, colors.accent, AnthropicShapes.Card)
+                    .clip(EditorialShapes.DockCard)
+                    .background(p.permBg)
+                    .border(1.dp, p.permBorder, EditorialShapes.DockCard)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -632,17 +738,17 @@ private fun PendingApprovalCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.HelpOutline,
+                        ClayIcon(
+                            id = R.drawable.ic_help_circle,
                             contentDescription = null,
-                            tint = colors.accent,
+                            tint = p.clay,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "需要选择",
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary,
+                            color = p.text,
                         )
                     }
                     Row(
@@ -652,22 +758,22 @@ private fun PendingApprovalCard(
                         val multiAny = approval.questions.any { it.isMultiSelect }
                         Box(
                             modifier = Modifier
-                                .clip(AnthropicShapes.Badge)
-                                .background(colors.accentSoft)
+                                .clip(EditorialShapes.Pill)
+                                .background(p.clayBg)
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
                             Text(
                                 text = if (multiAny) "可多选" else "单选",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.accent,
+                                color = p.clayPill,
                             )
                         }
                         if (approval.canRespond) {
                             Box(
                                 modifier = Modifier
-                                    .clip(AnthropicShapes.Badge)
-                                    .background(colors.surfaceSubtle)
-                                    .border(1.dp, colors.border, AnthropicShapes.Badge)
+                                    .clip(EditorialShapes.Pill)
+                                    .background(p.surface)
+                                    .border(1.dp, p.border, EditorialShapes.Pill)
                                     .clickable(enabled = !busy) {
                                         haptics.tick()
                                         onRespondApproval(approval.id, "pass", null, null)
@@ -677,7 +783,7 @@ private fun PendingApprovalCard(
                                 Text(
                                     text = "转电脑",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary,
+                                    color = p.muted,
                                 )
                             }
                         }
@@ -697,7 +803,7 @@ private fun PendingApprovalCard(
                             Text(
                                 text = if (approval.questions.size > 1) "${qIndex + 1}. ${q.question}" else q.question,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = colors.textPrimary,
+                                color = p.text,
                             )
                             q.options.forEach { rawOption ->
                                 val isRecommended = rawOption.startsWith("(Recommended)", ignoreCase = true)
@@ -710,12 +816,12 @@ private fun PendingApprovalCard(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (checked) colors.accentSoft else colors.surfaceSubtle)
+                                        .clip(EditorialShapes.ToolRow)
+                                        .background(if (checked) p.clayBg else p.card)
                                         .border(
                                             width = 1.dp,
-                                            color = if (checked) colors.accent else colors.border,
-                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (checked) p.clay else p.border,
+                                            shape = EditorialShapes.ToolRow,
                                         )
                                         .clickable(enabled = approval.canRespond && !busy) {
                                             haptics.tick()
@@ -734,19 +840,19 @@ private fun PendingApprovalCard(
                                         modifier = Modifier
                                             .size(18.dp)
                                             .clip(if (q.isMultiSelect) RoundedCornerShape(5.dp) else CircleShape)
-                                            .background(if (checked) colors.accent else colors.card)
+                                            .background(if (checked) p.clay else p.card)
                                             .border(
                                                 1.5.dp,
-                                                if (checked) colors.accent else colors.border,
+                                                if (checked) p.clay else p.borderStrong,
                                                 if (q.isMultiSelect) RoundedCornerShape(5.dp) else CircleShape,
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (checked) {
-                                            Icon(
-                                                Icons.Rounded.Check,
+                                            ClayIcon(
+                                                id = R.drawable.ic_check,
                                                 contentDescription = null,
-                                                tint = colors.onAccent,
+                                                tint = p.onClay,
                                                 modifier = Modifier.size(12.dp),
                                             )
                                         }
@@ -756,20 +862,20 @@ private fun PendingApprovalCard(
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
                                         ),
-                                        color = colors.textPrimary,
+                                        color = p.text,
                                         modifier = Modifier.weight(1f),
                                     )
                                     if (isRecommended) {
                                         Box(
                                             modifier = Modifier
-                                                .clip(AnthropicShapes.Badge)
-                                                .background(colors.accent.copy(alpha = 0.16f))
+                                                .clip(EditorialShapes.Pill)
+                                                .background(p.clayBg)
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             Text(
                                                 text = "推荐",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = colors.accent,
+                                                color = p.clayPill,
                                             )
                                         }
                                     }
@@ -781,23 +887,23 @@ private fun PendingApprovalCard(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.surfaceSubtle)
-                                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                                        .clip(EditorialShapes.ToolRow)
+                                        .background(p.card)
+                                        .border(1.dp, p.border, EditorialShapes.ToolRow)
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                 ) {
                                     if (customVal.isEmpty()) {
                                         Text(
                                             text = "其他回答或补充说明（选填）…",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = colors.textSecondary,
+                                            color = p.faint,
                                         )
                                     }
                                     BasicTextField(
                                         value = customVal,
                                         onValueChange = { customByIndex[qIndex] = it },
-                                        textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.textPrimary),
-                                        cursorBrush = SolidColor(colors.accent),
+                                        textStyle = MaterialTheme.typography.bodySmall.copy(color = p.text),
+                                        cursorBrush = SolidColor(p.clay),
                                         maxLines = 2,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -815,27 +921,27 @@ private fun PendingApprovalCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(AnthropicShapes.Pill)
-                                .background(colors.surfaceSubtle)
-                                .border(1.dp, colors.border, AnthropicShapes.Pill)
+                                .clip(EditorialShapes.ActionButton)
+                                .background(p.surface)
+                                .border(1.dp, p.border, EditorialShapes.ActionButton)
                                 .clickable(enabled = !busy) {
                                     haptics.warning()
                                     onRespondApproval(approval.id, "deny", null, null)
                                 }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "取消",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.textSecondary,
+                                color = p.muted,
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1.6f)
-                                .clip(AnthropicShapes.Pill)
-                                .background(if (hasAnyInput) colors.accent else colors.surfaceSubtle)
+                                .clip(EditorialShapes.ActionButton)
+                                .background(if (hasAnyInput) p.clay else p.surface2)
                                 .clickable(enabled = !busy && hasAnyInput) {
                                     haptics.success()
                                     val answers = approval.questions.mapIndexed { idx, q ->
@@ -847,13 +953,13 @@ private fun PendingApprovalCard(
                                     }
                                     onRespondApproval(approval.id, "allow_once", answers, null)
                                 }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = if (busy) "提交中…" else "提交选择",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (hasAnyInput) colors.onAccent else colors.textSecondary,
+                                color = if (hasAnyInput) p.onClay else p.muted,
                             )
                         }
                     }
@@ -861,16 +967,16 @@ private fun PendingApprovalCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(AnthropicShapes.Pill)
-                            .background(colors.surfaceSubtle)
-                            .border(1.dp, colors.border, AnthropicShapes.Pill)
+                            .clip(EditorialShapes.ToolRow)
+                            .background(p.surface)
+                            .border(1.dp, p.border, EditorialShapes.ToolRow)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "请在电脑端 Antigravity 窗口选择",
                             style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
+                            color = p.muted,
                         )
                     }
                 }
@@ -883,9 +989,9 @@ private fun PendingApprovalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp)
-                    .clip(AnthropicShapes.Card)
-                    .background(colors.card)
-                    .border(1.dp, colors.accent, AnthropicShapes.Card)
+                    .clip(EditorialShapes.DockCard)
+                    .background(p.permBg)
+                    .border(1.dp, p.permBorder, EditorialShapes.DockCard)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -895,23 +1001,24 @@ private fun PendingApprovalCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.Description,
+                        ClayIcon(
+                            id = R.drawable.ic_file_text,
                             contentDescription = null,
-                            tint = colors.accent,
+                            tint = p.clay,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "计划待批准",
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary,
+                            color = p.text,
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .clip(AnthropicShapes.Badge)
-                            .background(colors.accentSoft)
+                            .clip(EditorialShapes.Pill)
+                            .background(p.surface)
+                            .border(1.dp, p.border, EditorialShapes.Pill)
                             .clickable {
                                 haptics.tick()
                                 onInspectPlan(approval)
@@ -921,7 +1028,7 @@ private fun PendingApprovalCard(
                         Text(
                             text = "查看全文",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent,
+                            color = p.clay,
                         )
                     }
                 }
@@ -930,7 +1037,7 @@ private fun PendingApprovalCard(
                     Text(
                         text = approval.planTitle,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary,
+                        color = p.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -939,7 +1046,7 @@ private fun PendingApprovalCard(
                 Text(
                     text = approval.description.ifBlank { "请审阅实施计划后确认是否执行。" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
+                    color = p.muted,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -947,23 +1054,23 @@ private fun PendingApprovalCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surfaceSubtle)
-                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                        .clip(EditorialShapes.ToolRow)
+                        .background(p.card)
+                        .border(1.dp, p.border, EditorialShapes.ToolRow)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                 ) {
                     if (planComment.isEmpty()) {
                         Text(
                             text = "修改建议或补充说明（选填）…",
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary,
+                            color = p.faint,
                         )
                     }
                     BasicTextField(
                         value = planComment,
                         onValueChange = { planComment = it },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(color = colors.textPrimary),
-                        cursorBrush = SolidColor(colors.accent),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = p.text),
+                        cursorBrush = SolidColor(p.clay),
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -976,9 +1083,9 @@ private fun PendingApprovalCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(AnthropicShapes.Pill)
-                            .background(colors.surfaceSubtle)
-                            .border(1.dp, colors.border, AnthropicShapes.Pill)
+                            .clip(EditorialShapes.ActionButton)
+                            .background(p.surface)
+                            .border(1.dp, p.border, EditorialShapes.ActionButton)
                             .clickable(enabled = !busy) {
                                 haptics.warning()
                                 onRespondApproval(
@@ -988,20 +1095,20 @@ private fun PendingApprovalCard(
                                     planComment.trim().takeIf { it.isNotEmpty() },
                                 )
                             }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "退回修改",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textPrimary,
+                            color = p.text,
                         )
                     }
                     Box(
                         modifier = Modifier
                             .weight(1.3f)
-                            .clip(AnthropicShapes.Pill)
-                            .background(colors.accent)
+                            .clip(EditorialShapes.ActionButton)
+                            .background(p.clay)
                             .clickable(enabled = !busy) {
                                 haptics.success()
                                 onRespondApproval(
@@ -1011,13 +1118,13 @@ private fun PendingApprovalCard(
                                     planComment.trim().takeIf { it.isNotEmpty() },
                                 )
                             }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (busy) "提交中…" else "批准执行",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onAccent,
+                            color = p.onClay,
                         )
                     }
                 }
@@ -1029,9 +1136,9 @@ private fun PendingApprovalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp)
-                    .clip(AnthropicShapes.Card)
-                    .background(colors.card)
-                    .border(1.dp, colors.accent, AnthropicShapes.Card)
+                    .clip(EditorialShapes.DockCard)
+                    .background(p.permBg)
+                    .border(1.dp, p.permBorder, EditorialShapes.DockCard)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1041,17 +1148,17 @@ private fun PendingApprovalCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Rounded.VerifiedUser,
+                        ClayIcon(
+                            id = R.drawable.ic_shield_check,
                             contentDescription = null,
-                            tint = colors.accent,
+                            tint = p.clay,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "待批准",
                             style = MaterialTheme.typography.titleMedium,
-                            color = colors.textPrimary,
+                            color = p.text,
                         )
                     }
                     Row(
@@ -1061,23 +1168,23 @@ private fun PendingApprovalCard(
                         if (approval.action.isNotBlank()) {
                             Box(
                                 modifier = Modifier
-                                    .clip(AnthropicShapes.Badge)
-                                    .background(colors.accentSoft)
+                                    .clip(EditorialShapes.Pill)
+                                    .background(p.clayBg)
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
                                     text = approval.action,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.accent,
+                                    style = EditorialTextStyles.MonoMeta.copy(fontSize = 11.sp),
+                                    color = p.clayPill,
                                 )
                             }
                         }
                         if (approval.canRespond) {
                             Box(
                                 modifier = Modifier
-                                    .clip(AnthropicShapes.Badge)
-                                    .background(colors.surfaceSubtle)
-                                    .border(1.dp, colors.border, AnthropicShapes.Badge)
+                                    .clip(EditorialShapes.Pill)
+                                    .background(p.surface)
+                                    .border(1.dp, p.border, EditorialShapes.Pill)
                                     .clickable(enabled = !busy) {
                                         haptics.tick()
                                         onRespondApproval(approval.id, "pass", null, null)
@@ -1087,7 +1194,7 @@ private fun PendingApprovalCard(
                                 Text(
                                     text = "转电脑",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary,
+                                    color = p.muted,
                                 )
                             }
                         }
@@ -1097,7 +1204,7 @@ private fun PendingApprovalCard(
                 Text(
                     text = approval.description.ifBlank { approval.target },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textPrimary,
+                    color = p.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1105,8 +1212,8 @@ private fun PendingApprovalCard(
                 if (approval.target.isNotBlank() && approval.target != approval.description) {
                     Text(
                         text = approval.target,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
+                        style = EditorialTextStyles.MonoMeta,
+                        color = p.muted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1120,20 +1227,20 @@ private fun PendingApprovalCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(AnthropicShapes.Pill)
-                                .background(colors.danger.copy(alpha = 0.12f))
-                                .border(1.dp, colors.danger.copy(alpha = 0.35f), AnthropicShapes.Pill)
+                                .clip(EditorialShapes.ActionButton)
+                                .background(p.surface)
+                                .border(1.dp, p.border, EditorialShapes.ActionButton)
                                 .clickable(enabled = !busy) {
                                     haptics.warning()
                                     onRespondApproval(approval.id, "deny", null, null)
                                 }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = "拒绝",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.danger,
+                                color = p.red,
                             )
                         }
 
@@ -1141,20 +1248,20 @@ private fun PendingApprovalCard(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(AnthropicShapes.Pill)
-                                    .background(colors.surfaceSubtle)
-                                    .border(1.dp, colors.border, AnthropicShapes.Pill)
+                                    .clip(EditorialShapes.ActionButton)
+                                    .background(p.surface)
+                                    .border(1.dp, p.border, EditorialShapes.ActionButton)
                                     .clickable(enabled = !busy) {
                                         haptics.confirm()
                                         onRespondApproval(approval.id, "allow_always", null, null)
                                     }
-                                    .padding(vertical = 9.dp),
+                                    .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = "始终允许",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary,
+                                    color = p.text,
                                 )
                             }
                         }
@@ -1162,19 +1269,19 @@ private fun PendingApprovalCard(
                         Box(
                             modifier = Modifier
                                 .weight(1.1f)
-                                .clip(AnthropicShapes.Pill)
-                                .background(colors.accent)
+                                .clip(EditorialShapes.ActionButton)
+                                .background(p.clay)
                                 .clickable(enabled = !busy) {
                                     haptics.success()
                                     onRespondApproval(approval.id, "allow_once", null, null)
                                 }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = if (busy) "提交中…" else "允许",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.onAccent,
+                                color = p.onClay,
                             )
                         }
                     }
@@ -1182,16 +1289,16 @@ private fun PendingApprovalCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(AnthropicShapes.Pill)
-                            .background(colors.surfaceSubtle)
-                            .border(1.dp, colors.border, AnthropicShapes.Pill)
+                            .clip(EditorialShapes.ToolRow)
+                            .background(p.surface)
+                            .border(1.dp, p.border, EditorialShapes.ToolRow)
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "请在电脑端 Antigravity 窗口确认此操作",
                             style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
+                            color = p.muted,
                         )
                     }
                 }

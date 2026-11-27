@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Non-overlapping back-left desk folio outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M63,41 V37.5 A5.5,5.5 0 0,0 57.5,32 H34.5 A5.5,5.5 0 0,0 29,37.5 V52.5 A5.5,5.5 0 0,0 34.5,58 H50"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M35.5,41 L50,41 M35.5,46.5 L45,46.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+    <!-- Front-right portrait mobile handset outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M56,41 H73 A6,6 0 0,1 79,47 V70 A6,6 0 0,1 73,76 H56 A6,6 0 0,1 50,70 V47 A6,6 0 0,1 56,41 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M61,70.5 L68,70.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,52 C54,52 54,57.5 62.5,57.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M64.5,57.5m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+</vector>
