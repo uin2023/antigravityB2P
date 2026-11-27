@@ -19,7 +19,8 @@ android-app/local.properties
 captures/
 
 # Build output & OS
-dist/
+dist/*
+!dist/Bridge2Phone-*.zip
 .DS_Store
 Thumbs.db
 *.tmp
